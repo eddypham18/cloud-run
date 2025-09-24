@@ -3,6 +3,7 @@ import json
 from flask import Flask, request, Response
 import xml.etree.ElementTree as ET
 from google.cloud import pubsub_v1
+from datetime import datetime, timezone, timedelta
 
 app = Flask(__name__)
 
@@ -22,6 +23,7 @@ def publish_event(payload: dict):
 
 
 def iso_to_standard(iso_str: str) -> str:
+    # ... (hàm này giữ nguyên, không thay đổi) ...
     from datetime import datetime, timezone, timedelta
     if iso_str == "N/A" or not iso_str:
         return "N/A"
@@ -40,12 +42,19 @@ def iso_to_standard(iso_str: str) -> str:
         return iso_str
 
 
-@app.route("/youtube_webhook", methods=["GET", "POST"]) 
+@app.route("/youtube_webhook", methods=["GET", "POST"])
 def youtube_webhook():
     if request.method == "GET":
         hub_challenge = request.args.get("hub.challenge", "")
         app.logger.info("[WEBHOOK] Nhận yêu cầu xác thực từ YouTube, trả hub.challenge")
         return Response(hub_challenge, status=200, mimetype="text/plain")
+
+    # === BẮT ĐẦU THAY ĐỔI ===
+    # Ghi lại thời điểm chính xác khi Cloud Run nhận được yêu cầu POST
+    vn_tz = timezone(timedelta(hours=7))
+    received_time = datetime.now(vn_tz).strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
+    app.logger.info(f"[WEBHOOK] Đã nhận được yêu cầu POST từ YouTube lúc: {received_time}")
+    # === KẾT THÚC THAY ĐỔI ===
 
     # Xử lý thông báo video mới (POST XML)
     xml_data = request.get_data(as_text=True)
@@ -98,4 +107,3 @@ def health():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
-

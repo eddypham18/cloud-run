@@ -1,0 +1,1 @@
+Chạy cái này trên cloud run của google để nhận thông báo
